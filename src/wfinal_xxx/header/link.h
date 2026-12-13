@@ -35,3 +35,11 @@ const int PIN_NEOPIXEL = 6;    // NeoPixel 16 LED 링 데이터 입력 (변경 �
 const int PIN_SERVO = 9;       // SG90 서보모터 제어 신호 (Timer1 기반)
 const int PIN_ECHO = 11;       // HC-SR04 초음파 수신(Echo) (변경 반영)
 const int PIN_TRIG = 12;       // HC-SR04 초음파 송신(Trig) (변경 반영)
+
+// =============================================================
+// 모듈별 연계 함수 선언
+// =============================================================
+
+// distance.cpp (온습도 보정 초음파 거리 측정 + NeoPixel 16단계 역순 표시)
+void distance_init();          // 온습도·초음파·NeoPixel 초기화
+void distance_update();        // 주기적 측정 및 NeoPixel 갱신 (논블로킹)
