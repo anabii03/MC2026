@@ -43,3 +43,7 @@ const int PIN_TRIG = 12;       // HC-SR04 초음파 송신(Trig) (변경 반영)
 // distance.cpp (온습도 보정 초음파 거리 측정 + NeoPixel 16단계 역순 표시)
 void distance_init();          // 온습도·초음파·NeoPixel 초기화
 void distance_update();        // 주기적 측정 및 NeoPixel 갱신 (논블로킹)
+
+// bringtness.cpp (조도센서 밝기 감지 + LED ON/OFF 제어)
+void brightness_init();        // LED 핀 초기화 (초기 상태 소등)
+void brightness_update();      // 조도센서 주기적 측정 및 LED 제어 (논블로킹)
