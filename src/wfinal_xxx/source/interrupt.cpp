@@ -9,6 +9,7 @@
  *   3) PCINT0_vect (PCINT2  = D10 = PB2)     : 스위치 4 눌림 감지 시 볼륨 입력 모드 전환(ADC <-> Serial)
  *   4) INT0 (D2 = PIN_SW1)                   : 스위치 1 하강 엣지 감지 시 모터 정회전(CW) 요청
  *   5) INT1 (D3 = PIN_SW2)                   : 스위치 2 하강 엣지 감지 시 모터 역회전(CCW) 요청
+ *  - 스위치 1/2(D2/D3) 인터럽트는 LR_motor.cpp에서 attachInterrupt()로 연결
  */
 
 #include "../header/interrupt.h"
