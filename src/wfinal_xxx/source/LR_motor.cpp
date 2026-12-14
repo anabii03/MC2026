@@ -12,7 +12,6 @@
  *   - PIN_MOTOR_STBY : D13 (TB6612FNG STBY 드라이버 활성화)
  */
 
-#include "../header/link.h"
 #include "../header/interrupt.h"
 
 // 모터 속도 및 안전 대기 시간 관련 상수

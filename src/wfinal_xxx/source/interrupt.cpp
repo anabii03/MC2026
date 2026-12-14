@@ -10,7 +10,6 @@
  *   4) INT1 (D3 = PIN_SW2)                   : 스위치 2 하강 엣지 감지 시 모터 역회전(CCW) 요청
  */
 
-#include "../header/link.h"
 #include "../header/interrupt.h"
 
 // sound.cpp <-> interrupt.cpp 공유 변수 실체 정의

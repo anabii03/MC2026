@@ -9,7 +9,6 @@
  *   - PIN_SW3    : D4 (우측 스위치, PD4/PCINT20, INPUT_PULLUP -> 인터럽트 즉시 반응)
  */
 
-#include "../header/link.h"
 #include "../header/interrupt.h"
 
 // 서보모터 제어용 상수 (SG90 기준)
