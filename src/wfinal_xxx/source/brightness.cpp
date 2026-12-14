@@ -1,13 +1,21 @@
+/*
+ * brightness.cpp - 조도센서(CDS) 값에 따른 단색 LED ON/OFF 제어
+ *
+ * link.h 핀 연계
+ *   - PIN_CDS : A1 (조도센서 전압 분배 입력, 0 ~ 1023)
+ *   - PIN_LED : A3 (단색 LED 출력, Active Low -> LOW일 때 점등)
+ */
+
 #include "../header/link.h"
 
-// 이 파일 내부에서만 사용하는 설정 상수
-static const int CDS_THRESHOLD = 300;             // 어두움 판별 기준값 (100 이하이면 ON)
-static const int LED_ON = LOW;                    // Active Low 회로이므로 LOW가 켜짐
-static const int LED_OFF = HIGH;                  // Active Low 회로이므로 HIGH가 꺼짐
-static const unsigned long CDS_INTERVAL_MS = 100UL; // 조도센서 측정 간격 (100ms)
+// brightness.cpp 설정 상수
+const int CDS_THRESHOLD = 300;              // 어두움 판별 기준값 (300 이하이면 ON)
+const int LED_ON = LOW;                     // Active Low 회로이므로 LOW가 켜짐
+const int LED_OFF = HIGH;                   // Active Low 회로이므로 HIGH가 꺼짐
+const unsigned long CDS_INTERVAL_MS = 100UL; // 조도센서 측정 간격 (100ms)
 
 // 논블로킹(millis) 타이밍 관리 변수
-static unsigned long g_last_cds_ms = 0;
+unsigned long g_last_cds_ms = 0;
 
 // setup()에서 한 번 호출하는 초기화 함수 (link.h에 선언됨)
 void brightness_init()
@@ -32,7 +40,7 @@ void brightness_update()
     // 2. 조도센서 아날로그 값 읽기 (0 ~ 1023, 밝을수록 값이 커짐)
     int adc = analogRead(PIN_CDS);
 
-    // 3. 100 이하이면 LED ON, 100 초과이면 LED OFF
+    // 3. 300 이하이면 LED ON, 300 초과이면 LED OFF
     if (adc <= CDS_THRESHOLD)
     {
         digitalWrite(PIN_LED, LED_ON);

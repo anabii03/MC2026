@@ -1,29 +1,39 @@
+/*
+ * distance.cpp - 온습도 보정 -> 초음파 거리 계산 -> 거리의 역순으로 NeoPixel 16단계 표시
+ *
+ * link.h 핀 연계
+ *   - PIN_DHT      : A4  (DHT22 S)
+ *   - PIN_NEOPIXEL : D6  (NeoPixel IN)
+ *   - PIN_ECHO     : D11 (HC-SR04 Echo)
+ *   - PIN_TRIG     : D12 (HC-SR04 TRIG)
+ */
+
 #include "../header/link.h"
 
-// 이 파일(distance.cpp) 내부에서만 사용하는 설정 상수
-static const int NEO_COUNT = 16;                        // NeoPixel 링 LED 개수 (0 ~ 15번)
-static const uint8_t NEO_BRIGHTNESS = 64;               // LED 밝기 (0 ~ 255, 소비전류와 눈부심 방지)
-static const unsigned long DHT_INTERVAL_MS = 2000UL;    // DHT22 최소 측정 간격 (2초)
-static const unsigned long US_INTERVAL_MS = 100UL;      // 초음파 측정 간격 (100ms, 잔향 간섭 방지)
-static const unsigned long US_TIMEOUT_US = 25000UL;     // Echo 최대 대기 시간 (약 4.3m 초과 시 포기)
-static const float MAX_RANGE_CM = 400.0f;               // 표시 기준 최대 거리 (4m = 400cm)
-static const float STEP_CM = MAX_RANGE_CM / static_cast<float>(NEO_COUNT); // 1칸당 거리 = 25cm
+// distance.cpp 설정 상수
+const int NEO_COUNT = 16;                        // NeoPixel 링 LED 개수 (0 ~ 15번)
+const uint8_t NEO_BRIGHTNESS = 64;               // LED 밝기 (0 ~ 255, 소비전류와 눈부심 방지)
+const unsigned long DHT_INTERVAL_MS = 2000UL;    // DHT22 최소 측정 간격 (2초)
+const unsigned long US_INTERVAL_MS = 100UL;      // 초음파 측정 간격 (100ms, 잔향 간섭 방지)
+const unsigned long US_TIMEOUT_US = 25000UL;     // Echo 최대 대기 시간 (약 4.3m 초과 시 포기)
+const float MAX_RANGE_CM = 400.0f;               // 표시 기준 최대 거리 (4m = 400cm)
+const float STEP_CM = MAX_RANGE_CM / (float)NEO_COUNT; // 1칸당 거리 = 25cm
 
-// 센서 및 NeoPixel 객체 (link.h의 PIN_DHT=A4, PIN_NEOPIXEL=D6을 참조)
-static DHT dht(PIN_DHT, DHT22);
-static Adafruit_NeoPixel ring(NEO_COUNT, PIN_NEOPIXEL, NEO_GRBW + NEO_KHZ800);
+// 센서 및 NeoPixel 객체 (link.h의 PIN_DHT=A4, PIN_NEOPIXEL=D6 참조)
+DHT dht(PIN_DHT, DHT22);
+Adafruit_NeoPixel ring(NEO_COUNT, PIN_NEOPIXEL, NEO_GRBW + NEO_KHZ800);
 
 // DHT22 첫 측정 전이나 읽기 실패 시 사용할 기본 온습도값
-static float g_temp_c = 20.0f;
-static float g_humi_pct = 50.0f;
+float g_temp_c = 20.0f;
+float g_humi_pct = 50.0f;
 
 // 논블로킹(millis) 타이밍 관리 변수 및 이전 LED 상태 저장 변수
-static unsigned long g_last_dht_ms = 0;
-static unsigned long g_last_us_ms = 0;
-static int g_prev_start_idx = -1;
+unsigned long g_last_dht_ms = 0;
+unsigned long g_last_us_ms = 0;
+int g_prev_start_idx = -1;
 
-// 2초마다 DHT22(PIN_DHT: A4)에서 온도와 습도를 읽어 내부 변수 갱신
-static void update_dht(unsigned long now_ms)
+// 2초마다 DHT22(PIN_DHT: A4)에서 온도와 습도를 읽어 변수 갱신
+void update_dht(unsigned long now_ms)
 {
     if (now_ms - g_last_dht_ms < DHT_INTERVAL_MS)
     {
@@ -42,8 +52,8 @@ static void update_dht(unsigned long now_ms)
     }
 }
 
-// 온습도로 보정한 음속을 적용해 초음파 센서(PIN_TRIG: D12, PIN_ECHO: D11) 거리(cm)를 계산
-static float measure_distance_cm()
+// 온습도로 보정한 음속을 적용해 초음파 센서(PIN_TRIG: D12, PIN_ECHO: D11) 거리(cm) 계산
+float measure_distance_cm()
 {
     // Trig 핀(D12)에 10us HIGH 펄스를 주어 40kHz 초음파 발사
     digitalWrite(PIN_TRIG, LOW);
@@ -64,11 +74,11 @@ static float measure_distance_cm()
     float sound_speed = 331.3f + (0.606f * g_temp_c) + (0.0124f * g_humi_pct);
 
     // 거리(cm) = 왕복시간(us) * 음속(m/s) / 10000(단위변환) / 2(편도)
-    return (static_cast<float>(duration_us) * sound_speed) / 20000.0f;
+    return ((float)duration_us * sound_speed) / 20000.0f;
 }
 
 // LED 번호(0 ~ 15)에 따라 지정된 색상 반환 (Color 순서: R, G, B, W)
-static uint32_t get_index_color(int idx)
+uint32_t get_index_color(int idx)
 {
     if (idx >= 11)
     {
@@ -88,7 +98,7 @@ static uint32_t get_index_color(int idx)
 }
 
 // start_idx부터 15번까지 역순으로 NeoPixel(PIN_NEOPIXEL: D6) LED를 누적 점등
-static void render_neopixel(int start_idx)
+void render_neopixel(int start_idx)
 {
     // 이전과 표시 단계가 같으면 show()를 생략해 인터럽트(서보·부저) 간섭 최소화
     if (start_idx == g_prev_start_idx)
@@ -102,11 +112,11 @@ static void render_neopixel(int start_idx)
         // 거리가 가까워질수록 start_idx가 15 -> 0으로 작아지므로 켜지는 LED가 늘어남
         if (i >= start_idx)
         {
-            ring.setPixelColor(static_cast<uint16_t>(i), get_index_color(i));
+            ring.setPixelColor((uint16_t)i, get_index_color(i));
         }
         else
         {
-            ring.setPixelColor(static_cast<uint16_t>(i), 0); // 소등
+            ring.setPixelColor((uint16_t)i, 0); // 소등
         }
     }
     ring.show(); // 설정한 색상을 실제 NeoPixel 링으로 전송
@@ -150,7 +160,7 @@ void distance_update()
     if (distance_cm >= 0.0f && distance_cm < MAX_RANGE_CM)
     {
         // 25cm 간격으로 나누어 375~400cm -> 15, ..., 0~25cm -> 0으로 매핑
-        start_idx = static_cast<int>(distance_cm / STEP_CM);
+        start_idx = (int)(distance_cm / STEP_CM);
 
         // 부동소수점 경계값 보정
         if (start_idx < 0)
