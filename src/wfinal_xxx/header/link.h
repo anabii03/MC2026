@@ -1,5 +1,3 @@
-/* link.h - 핀 매핑 및 모듈별 연계 함수 선언 */
-
 // 아두이노 기본 라이브러리 및 AVR 인터럽트/표준 라이브러리
 #include <Arduino.h>
 #include <avr/interrupt.h>
@@ -56,3 +54,7 @@ void distance_update();        // 주기적 측정 및 NeoPixel 갱신 (논블�
 // bringtness.cpp (조도센서 밝기 감지 + LED ON/OFF 제어)
 void brightness_init();        // LED 핀 초기화 (초기 상태 소등)
 void brightness_update();      // 조도센서 주기적 측정 및 LED 제어 (논블로킹)
+
+// sound.cpp (스위치3 누름 유지 + 가변저항 기반 부저 440Hz 음량 제어 + 서보모터 각도 표시)
+void sound_init();             // 스위치3·Timer1(서보)·Timer2(부저) 초기화
+void sound_update();           // 스위치3 누름 상태 감지 및 가변저항 음량·각도 갱신 (논블로킹)
