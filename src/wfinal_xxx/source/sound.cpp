@@ -279,5 +279,6 @@ void sound_update()
 
     // 4. 가변저항 평균값 읽기(0 ~ 1023) 및 서보·음량 반영
     int adc = read_pot_avg();
+    
     sound_apply_adc(adc, false);
 }
