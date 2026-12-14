@@ -97,7 +97,7 @@ uint32_t get_index_color(int idx)
     }
 }
 
-// start_idx부터 15번까지 역순으로 NeoPixel(PIN_NEOPIXEL: D6) LED를 누적 점등
+// 0부터 15번까지 순차적으로 NeoPixel(PIN_NEOPIXEL: D6) LED를 누적 점등
 void render_neopixel(int start_idx)
 {
     // 이전과 표시 단계가 같으면 show()를 생략해 인터럽트(서보·부저) 간섭 최소화
@@ -107,16 +107,16 @@ void render_neopixel(int start_idx)
     }
     g_prev_start_idx = start_idx;
 
-    for (int i = 0; i < NEO_COUNT; i++)
+    for (int i = NEO_COUNT - 1; i >= 0; i--)
     {
         // 거리가 가까워질수록 start_idx가 15 -> 0으로 작아지므로 켜지는 LED가 늘어남
         if (i >= start_idx)
         {
-            ring.setPixelColor((uint16_t)i, get_index_color(i));
+            ring.setPixelColor((uint16_t)15 - i, get_index_color(start_idx)); // 켜기
         }
         else
         {
-            ring.setPixelColor((uint16_t)i, 0); // 소등
+            ring.setPixelColor((uint16_t)15 - i, 0); // 소등
         }
     }
     ring.show(); // 설정한 색상을 실제 NeoPixel 링으로 전송
@@ -168,11 +168,11 @@ void distance_update()
         // 부동소수점 경계값 보정
         if (start_idx < 0)
         {
-            start_idx = 0;
+            start_idx = 15;
         }
         else if (start_idx >= NEO_COUNT)
         {
-            start_idx = NEO_COUNT - 1;
+            start_idx = 0;
         }
     }
 
