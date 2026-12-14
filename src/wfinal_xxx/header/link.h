@@ -58,3 +58,7 @@ void brightness_update();      // 조도센서 주기적 측정 및 LED 제어 (
 // sound.cpp (스위치3 누름 유지 + 가변저항 기반 부저 440Hz 음량 제어 + 서보모터 각도 표시)
 void sound_init();             // 스위치3·Timer1(서보)·Timer2(부저) 초기화
 void sound_update();           // 스위치3 누름 상태 감지 및 가변저항 음량·각도 갱신 (논블로킹)
+
+// LR_motor.cpp 모듈 함수 선언
+void LR_motor_init();          // 릴레이·TB6612FNG·SW1/SW2(INT0/INT1 인터럽트) 초기화
+void LR_motor_update();        // 스위치 요청 기반 3초 정·역회전 및 릴레이 안전 제어 (논블로킹)
