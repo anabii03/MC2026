@@ -47,7 +47,7 @@ const uint8_t PROTO_MAX_LEN = 16U;
 // 시리얼 명령어 코드 (1바이트)
 const uint8_t CMD_BOOT = 0x01U;                // 부팅 패킷 (LEN = 0, DATA 없음)
 const uint8_t CMD_STATUS = 0x02U;              // 상태 조회/응답 (응답 LEN = 7)
-const uint8_t CMD_VOL = (uint8_t)'9';                 // 시리얼 볼륨 설정 (LEN = 1, DATA = 0 ~ 100)
+const uint8_t CMD_VOL = (uint8_t)'V';                 // 시리얼 볼륨 설정 (LEN = 1, DATA = 0 ~ 100)
 const uint8_t CMD_PRINT_VOL = (uint8_t)'1';    // 개별 볼륨 출력 (print_volume)
 const uint8_t CMD_PRINT_TEMP = (uint8_t)'2';   // 개별 온도 출력 (print_temp)
 const uint8_t CMD_PRINT_HUMI = (uint8_t)'3';   // 개별 습도 출력 (print_humi)
