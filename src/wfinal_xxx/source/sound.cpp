@@ -156,7 +156,7 @@ void sound_update_duty_safe(uint8_t next_duty)
 // 가변저항 값(0 ~ 1023)을 볼륨 퍼센트·서보 각도·부저 듀티에 반영
 void sound_apply_adc(int adc, bool force_servo)
 {
-    g_volume_percent = (uint8_t)(((long)adc * 100L) / 1023L);
+    g_volume_percent = (uint8_t)(100 - ((long)adc * 100L) / 1023L);
 
     int angle = pot_to_angle(adc);
     if (force_servo || abs(angle - g_servo_angle) >= 2 || angle == 0 || angle == 180)
@@ -279,6 +279,6 @@ void sound_update()
 
     // 4. 가변저항 평균값 읽기(0 ~ 1023) 및 서보·음량 반영
     int adc = read_pot_avg();
-    
+
     sound_apply_adc(adc, false);
 }
