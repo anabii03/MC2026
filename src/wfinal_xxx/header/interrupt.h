@@ -30,8 +30,5 @@ extern volatile bool g_sw4_toggle_req;           // 스위치 4(D10, PCINT2) 눌
 extern volatile unsigned long g_sw4_last_ms;     // 스위치 4 마지막 유효 눌림 시각
 extern volatile uint8_t g_sw4_prev_state;        // 스위치 4 직전 PINB2 비트 상태 (하강 엣지 판별용)
 
-// interrupt.cpp 초기화 함수 (setup()에서 각 모듈 *_init() 완료 후 마지막에 호출)
-void interrupt_init();
-
 // sound.cpp 내부 구현 함수 (ISR(PCINT2_vect)에서 스위치 3 눌림 즉시 부저를 켜기 위해 선언)
 void buzzer_apply_duty_locked(uint8_t duty);

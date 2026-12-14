@@ -89,3 +89,6 @@ void print_dist();                                                      // '4': 
 void print_bringt();                                                    // '5': 조도 단독 출력
 void serial_init();                                                     // 시리얼 초기화(9600 bps), BOOT/STATUS 전송 및 초기 모드 출력
 void serial_update();                                                   // 스위치 4 모드 전환 처리 및 수신 패킷 FSM 디코딩 (논블로킹)
+
+// interrupt.cpp 모듈 함수 선언
+void interrupt_init();                                                  // 스위치 1~4 인터럽트 일괄 활성화 (setup 마지막에 호출)
