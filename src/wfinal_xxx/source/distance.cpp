@@ -137,6 +137,9 @@ void distance_init()
     g_prev_start_idx = NEO_COUNT; // 초기 상태: 전체 소등 (16)
 }
 
+// 초음파 최근 측정 거리 전역 변수 (cm, 미측정·타임아웃 시 -1.0f)
+float g_dist_cm = -1.0f;
+
 // loop()에서 계속 호출하는 갱신 함수 (link.h에 선언됨)
 void distance_update()
 {
@@ -175,4 +178,10 @@ void distance_update()
 
     // 5. 계산된 단계에 맞게 NeoPixel 출력
     render_neopixel(start_idx);
+}
+
+// 개별 출력용 최근 거리 반환 (cm)
+float distance_get_dist()
+{
+    return g_dist_cm; // 로컬 distance.cpp의 최근 거리 전역 변수명 사용
 }
