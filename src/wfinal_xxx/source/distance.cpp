@@ -12,7 +12,7 @@
 
 // distance.cpp 설정 상수
 const int NEO_COUNT = 16;                        // NeoPixel 링 LED 개수 (0 ~ 15번)
-const uint8_t NEO_BRIGHTNESS = 64;               // LED 밝기 (0 ~ 255, 소비전류와 눈부심 방지)
+const uint8_t NEO_BRIGHTNESS = 32;               // LED 밝기 (0 ~ 255, 소비전류와 눈부심 방지)
 const unsigned long DHT_INTERVAL_MS = 2000UL;    // DHT22 최소 측정 간격 (2초)
 const unsigned long US_INTERVAL_MS = 100UL;      // 초음파 측정 간격 (100ms, 잔향 간섭 방지)
 const unsigned long US_TIMEOUT_US = 25000UL;     // Echo 최대 대기 시간 (약 4.3m 초과 시 포기)
@@ -26,6 +26,9 @@ Adafruit_NeoPixel ring(NEO_COUNT, PIN_NEOPIXEL, NEO_GRBW + NEO_KHZ800);
 // DHT22 첫 측정 전이나 읽기 실패 시 사용할 기본 온습도값
 float g_temp_c = 20.0f;
 float g_humi_pct = 50.0f;
+
+// 초음파 최근 측정 거리 전역 변수 (cm, 미측정·타임아웃 시 -1.0f)
+float g_dist_cm = -1.0f;
 
 // 논블로킹(millis) 타이밍 관리 변수 및 이전 LED 상태 저장 변수
 unsigned long g_last_dht_ms = 0;
@@ -129,6 +132,8 @@ void distance_init()
     pinMode(PIN_ECHO, INPUT);
     digitalWrite(PIN_TRIG, LOW);
 
+    g_dist_cm = -1.0f;
+
     dht.begin();
 
     ring.begin();
@@ -136,9 +141,6 @@ void distance_init()
     ring.show();
     g_prev_start_idx = NEO_COUNT; // 초기 상태: 전체 소등 (16)
 }
-
-// 초음파 최근 측정 거리 전역 변수 (cm, 미측정·타임아웃 시 -1.0f)
-float g_dist_cm = -1.0f;
 
 // loop()에서 계속 호출하는 갱신 함수 (link.h에 선언됨)
 void distance_update()
@@ -155,8 +157,9 @@ void distance_update()
     }
     g_last_us_ms = now_ms;
 
-    // 3. 거리 측정
+    // 3. 거리 측정 및 최근 거리 전역 변수 갱신
     float distance_cm = measure_distance_cm();
+    g_dist_cm = distance_cm;
 
     // 4. 측정 거리를 0 ~ 15 인덱스로 변환 (400cm 이상이거나 실패 시 16 = 전체 소등)
     int start_idx = NEO_COUNT;
@@ -180,8 +183,20 @@ void distance_update()
     render_neopixel(start_idx);
 }
 
+// STATUS/개별 출력용 최근 온도 반환 (섭씨)
+float distance_get_temp()
+{
+    return g_temp_c;
+}
+
+// STATUS/개별 출력용 최근 습도 반환 (%)
+float distance_get_humi()
+{
+    return g_humi_pct;
+}
+
 // 개별 출력용 최근 거리 반환 (cm)
 float distance_get_dist()
 {
-    return g_dist_cm; // 로컬 distance.cpp의 최근 거리 전역 변수명 사용
+    return g_dist_cm;
 }
