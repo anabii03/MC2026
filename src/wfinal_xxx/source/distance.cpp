@@ -169,13 +169,13 @@ void distance_update()
         start_idx = (int)(distance_cm / STEP_CM);
 
         // 부동소수점 경계값 보정
-        if (start_idx < 0)
+        if (start_idx <= 0)
         {
-            start_idx = 15;
+            start_idx = 0;
         }
         else if (start_idx >= NEO_COUNT)
         {
-            start_idx = 0;
+            start_idx = NEO_COUNT;
         }
     }
 
@@ -199,4 +199,50 @@ float distance_get_humi()
 float distance_get_dist()
 {
     return g_dist_cm;
+}
+
+// setup()에서 한 번 호출하는 초기화 시점의 센서 정상 동작 여부 확인
+bool distance_boot_check()
+{
+    bool dht_ok = false;
+    delay(1500);
+
+    for (int i = 0; i < 2; i++)
+    {
+        float humi = dht.readHumidity();
+        float temp = dht.readTemperature();
+
+        if (!isnan(temp) && !isnan(humi))
+        {
+            g_temp_c = temp;
+            g_humi_pct = humi;
+            g_last_dht_ms = millis();
+            dht_ok = true;
+            break;
+        }
+
+        if (i == 0)
+        {
+            delay(2000);
+        }
+    }
+
+    bool us_ok = false;
+    if (digitalRead(PIN_ECHO) == LOW)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            float dist = measure_distance_cm();
+            if (dist >= 0.0f)
+            {
+                g_dist_cm = dist;
+                g_last_us_ms = millis();
+                us_ok = true;
+                break;
+            }
+            delay(60);
+        }
+    }
+
+    return dht_ok && us_ok;
 }

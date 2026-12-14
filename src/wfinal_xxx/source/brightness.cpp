@@ -60,3 +60,11 @@ int brightness_get_cds()
 {
     return g_last_cds_adc;
 }
+
+bool brightness_boot_check()
+{
+    int adc = analogRead(PIN_CDS);
+    g_last_cds_adc = adc;
+
+    return (adc > 0 && adc < 1023);
+}
