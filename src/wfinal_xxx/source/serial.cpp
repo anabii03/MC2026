@@ -6,7 +6,7 @@
  *   - 명령어 코드(1B)
  *       0x01 : CMD_BOOT         (부팅 패킷)
  *       0x02 : CMD_STATUS       (볼륨·온도·습도·조도 7바이트 일괄 출력)
- *       0x03 : CMD_VOL          (시리얼 모드 볼륨 설정, DATA 1B: 0 ~ 100)
+ *       '9' : CMD_VOL          (시리얼 모드 볼륨 설정, DATA 1B: 0 ~ 100)
  *       '1'  : CMD_PRINT_VOL    (print_volume() -> volume : data%\n)
  *       '2'  : CMD_PRINT_TEMP   (print_temp()   -> Temperature : data/10 C\n)
  *       '3'  : CMD_PRINT_HUMI   (print_humi()   -> Humidity : data/10%\n)

@@ -1,8 +1,8 @@
 /*
- * sound.cpp - 가변저항 기반 부저(라, 440Hz) 음량 계산 및 서보모터 각도 표시
+ * sound.cpp - 가변저항(ADC) 또는 시리얼(Serial) 입력 기반 부저(라, 440Hz) 음량 및 서보 각도 제어
  * (Timer2 부저 ISR 및 스위치 3 PCINT20 인터럽트는 source/interrupt.cpp에서 처리)
  *
- * link.h / interrupt.h 핀 연계
+ * interrupt.h / link.h 핀 연계
  *   - PIN_POT    : A0 (가변저항 입력, 0 ~ 1023)
  *   - PIN_BUZZER : A2 (수동 부저 출력, PC2 -> Timer2 CTC 모드 440Hz 듀티비 제어)
  *   - PIN_SERVO  : D9 (SG90 서보모터, PB1/OC1A -> Timer1 하드웨어 Fast PWM 제어)
@@ -26,9 +26,11 @@ const unsigned long SOUND_INTERVAL_MS = 20UL;  // 갱신 간격 (20ms)
 // ISR(PCINT2_vect)과 sound_update()에서 공용으로 갱신하는 직전 듀티 추적 변수
 volatile uint8_t g_prev_duty = 0;
 
-// 메인 루프 전용 추적 변수
+// 메인 루프 전용 상태 추적 변수
 unsigned long g_last_sound_ms = 0UL;
 int g_servo_angle = -1;                        // 마지막으로 서보에 보낸 각도
+int g_volume_mode = VOLUME_MODE_ADC;           // 현재 볼륨 입력 모드 (기본값: 가변저항 ADC)
+uint8_t g_volume_percent = 0;                  // 현재 볼륨 퍼센트 (0 ~ 100%)
 
 // 부저 듀티 틱(0 ~ 71)을 Timer2에 즉시 반영하는 함수 (interrupt.h에 선언됨)
 // 주의: 반드시 인터럽트가 차단된 상태(ISR 내부 또는 noInterrupts() 구간)에서만 호출
@@ -135,14 +137,90 @@ void buzzer_hw_init()
     interrupts();
 }
 
+// 목표 듀티 틱(0 ~ 71)을 인터럽트 보호 구간에서 현재 스위치 3 상태에 맞게 반영
+void sound_update_duty_safe(uint8_t next_duty)
+{
+    noInterrupts();
+    g_current_duty = next_duty;
+    if (g_sound_enabled)
+    {
+        buzzer_apply_duty_locked(g_current_duty);
+    }
+    else
+    {
+        buzzer_apply_duty_locked(0);
+    }
+    interrupts();
+}
+
+// 가변저항 값(0 ~ 1023)을 볼륨 퍼센트·서보 각도·부저 듀티에 반영
+void sound_apply_adc(int adc, bool force_servo)
+{
+    g_volume_percent = (uint8_t)(((long)adc * 100L) / 1023L);
+
+    int angle = pot_to_angle(adc);
+    if (force_servo || abs(angle - g_servo_angle) >= 2 || angle == 0 || angle == 180)
+    {
+        g_servo_angle = angle;
+        servo_write_angle(g_servo_angle);
+    }
+
+    uint8_t next_duty = (uint8_t)(((long)adc * BUZZER_MAX_DUTY) / 1023L);
+    sound_update_duty_safe(next_duty);
+}
+
+// 볼륨 입력 모드 전환 (serial.cpp에서 스위치 4 입력 시 호출)
+void sound_set_input_mode(int mode)
+{
+    g_volume_mode = mode;
+
+    // ADC 모드로 복귀하면 즉시 현재 가변저항 위치로 서보·음량 동기화
+    if (g_volume_mode == VOLUME_MODE_ADC)
+    {
+        int adc = read_pot_avg();
+        sound_apply_adc(adc, true);
+    }
+}
+
+// 시리얼 모드에서 볼륨(0 ~ 100%)을 직접 설정하고 서보 각도·부저 음량에 즉시 반영
+void sound_set_serial_volume(uint8_t vol)
+{
+    if (vol > 100)
+    {
+        vol = 100;
+    }
+
+    g_volume_percent = vol;
+
+    // 서보 각도(0 ~ 180도)를 시리얼 볼륨 퍼센트에 비례해 즉시 이동
+    int angle = (int)(((long)vol * 180L) / 100L);
+    if (angle != g_servo_angle)
+    {
+        g_servo_angle = angle;
+        servo_write_angle(g_servo_angle);
+    }
+
+    // 부저 듀티(0 ~ 71)를 시리얼 볼륨 퍼센트에 비례해 즉시 반영
+    uint8_t next_duty = (uint8_t)(((long)vol * BUZZER_MAX_DUTY) / 100L);
+    sound_update_duty_safe(next_duty);
+}
+
+// STATUS/개별 출력용 현재 볼륨(0 ~ 100%, 1바이트) 반환
+uint8_t sound_get_volume()
+{
+    return g_volume_percent;
+}
+
 // setup()에서 한 번 호출하는 초기화 함수 (link.h에 선언됨)
 void sound_init()
 {
     // 우측 스위치(D4) 내부 풀업 초기화 (PCINT20 활성화는 interrupt_init()에서 수행)
     pinMode(PIN_SW3, INPUT_PULLUP);
+    g_volume_mode = VOLUME_MODE_ADC;
 
-    // 전원 인가 직후 현재 가변저항 위치에 맞춰 서보 초기 각도와 목표 듀티 계산
+    // 전원 인가 직후 현재 가변저항 위치에 맞춰 서보 초기 각도와 목표 볼륨·듀티 계산
     int adc = read_pot_avg();
+    g_volume_percent = (uint8_t)(((long)adc * 100L) / 1023L);
     g_servo_angle = pot_to_angle(adc);
     uint8_t init_duty = (uint8_t)(((long)adc * BUZZER_MAX_DUTY) / 1023L);
 
@@ -193,28 +271,13 @@ void sound_update()
     }
     g_last_sound_ms = now_ms;
 
-    // 3. 가변저항 평균값 읽기 (0 ~ 1023)
+    // 3. 시리얼 제어 모드일 때는 가변저항(ADC) 값으로 덮어쓰지 않음
+    if (g_volume_mode == VOLUME_MODE_SERIAL)
+    {
+        return;
+    }
+
+    // 4. 가변저항 평균값 읽기(0 ~ 1023) 및 서보·음량 반영
     int adc = read_pot_avg();
-
-    // 4. 서보모터 각도 갱신 (2도 이상 변하거나 양 끝 0/180도일 때만 이동해 떨림 방지)
-    int angle = pot_to_angle(adc);
-    if (abs(angle - g_servo_angle) >= 2 || angle == 0 || angle == 180)
-    {
-        g_servo_angle = angle;
-        servo_write_angle(g_servo_angle);
-    }
-
-    // 5. 목표 음량(듀티 0 ~ 71) 계산 후, 인터럽트 보호 구간에서 현재 스위치 상태에 맞게 반영
-    uint8_t next_duty = (uint8_t)(((long)adc * BUZZER_MAX_DUTY) / 1023L);
-    noInterrupts();
-    g_current_duty = next_duty;
-    if (g_sound_enabled)
-    {
-        buzzer_apply_duty_locked(g_current_duty);
-    }
-    else
-    {
-        buzzer_apply_duty_locked(0);
-    }
-    interrupts();
+    sound_apply_adc(adc, false);
 }

@@ -6,8 +6,9 @@
  * 담당 인터럽트 목록 (충돌 없음)
  *   1) TIMER2_COMPA_vect / TIMER2_COMPB_vect : 부저(A2 = PC2) 440Hz 음량(듀티비) 파형 출력
  *   2) PCINT2_vect (PCINT20 = D4 = PD4)      : 스위치 3 눌림 감지 시 즉시 부저 출력 ON/OFF
- *   3) INT0 (D2 = PIN_SW1)                   : 스위치 1 하강 엣지 감지 시 모터 정회전(CW) 요청
- *   4) INT1 (D3 = PIN_SW2)                   : 스위치 2 하강 엣지 감지 시 모터 역회전(CCW) 요청
+ *   3) PCINT0_vect (PCINT2  = D10 = PB2)     : 스위치 4 눌림 감지 시 볼륨 입력 모드 전환(ADC <-> Serial)
+ *   4) INT0 (D2 = PIN_SW1)                   : 스위치 1 하강 엣지 감지 시 모터 정회전(CW) 요청
+ *   5) INT1 (D3 = PIN_SW2)                   : 스위치 2 하강 엣지 감지 시 모터 역회전(CCW) 요청
  */
 
 #include "../header/interrupt.h"
@@ -23,6 +24,11 @@ volatile bool g_sw3_release_pending = false;
 volatile int g_motor_req_dir = MOTOR_DIR_NONE;
 volatile unsigned long g_motor_sw1_last_ms = 0UL;
 volatile unsigned long g_motor_sw2_last_ms = 0UL;
+
+// serial.cpp <-> interrupt.cpp 공유 변수 실체 정의
+volatile bool g_sw4_toggle_req = false;
+volatile unsigned long g_sw4_last_ms = 0UL;
+volatile uint8_t g_sw4_prev_state = (uint8_t)(1 << PINB2);
 
 // Timer2 비교 일치 A ISR: 440Hz 매 주기 시작 시 부저 핀(A2 = PC2)을 HIGH로 전환
 ISR(TIMER2_COMPA_vect)
@@ -86,6 +92,23 @@ ISR(PCINT2_vect)
     }
 }
 
+// 스위치 4(PIN_SW4 = D10 = PB2 = PCINT2) 핀 변화 인터럽트 ISR
+// 눌림(HIGH -> LOW 하강 엣지) 감지 시 볼륨 입력 모드 전환(ADC <-> Serial) 요청 등록
+ISR(PCINT0_vect)
+{
+    unsigned long now_ms = millis();
+    uint8_t now_state = (uint8_t)(PINB & (1 << PINB2));
+    bool fell = (g_sw4_prev_state != 0) && (now_state == 0);
+    g_sw4_prev_state = now_state;
+
+    // 50ms 이내 반복 트리거는 접점 채터링으로 간주하고 무시
+    if (fell && (now_ms - g_sw4_last_ms >= SW4_DEBOUNCE_MS))
+    {
+        g_sw4_last_ms = now_ms;
+        g_sw4_toggle_req = true;
+    }
+}
+
 // 스위치 1(D2 = INT0) 하강 엣지 ISR: 모터 정회전(CW) 3초 요청 등록
 void motor_sw1_isr()
 {
@@ -112,23 +135,31 @@ void motor_sw2_isr()
     }
 }
 
-// 모든 스위치 인터럽트(PCINT20, INT0, INT1)를 일괄 활성화하는 초기화 함수
-// 주의: setup()에서 sound_init()과 LR_motor_init()으로 핀 모드를 먼저 설정한 뒤 호출
+// 모든 스위치 인터럽트(PCINT20, PCINT2, INT0, INT1)를 일괄 활성화하는 초기화 함수
+// 주의: setup()에서 sound_init(), LR_motor_init(), serial_init() 완료 후 마지막에 호출
 void interrupt_init()
 {
     noInterrupts();
 
-    // 1. 스위치 3(D4 = PCINT20) 핀 변화 인터럽트 활성화
+    // 1. 스위치 3(D4 = PD4 = PCINT20) 핀 변화 인터럽트 활성화
     PCMSK2 |= (1 << PCINT20);               // D4(PCINT20) 핀만 마스크 허용 (D0~D3, D5~D7 간섭 없음)
     PCIFR = (1 << PCIF2);                   // 기존에 쌓여 있던 PCINT2 플래그 제거
     PCICR |= (1 << PCIE2);                  // Port D 그룹 핀 변화 인터럽트 활성화
 
-    // 2. 스위치 1(D2 = INT0), 스위치 2(D3 = INT1) 기존 인터럽트 플래그 제거
+    // 2. 스위치 4(D10 = PB2 = PCINT2) 핀 변화 인터럽트 활성화
+    g_sw4_prev_state = (uint8_t)(PINB & (1 << PINB2));
+    g_sw4_toggle_req = false;
+    g_sw4_last_ms = 0UL;
+    PCMSK0 |= (1 << PCINT2);                // D10(PCINT2) 핀만 마스크 허용 (D8~D13 다른 핀 간섭 없음)
+    PCIFR = (1 << PCIF0);                   // 기존에 쌓여 있던 PCINT0 플래그 제거
+    PCICR |= (1 << PCIE0);                  // Port B 그룹 핀 변화 인터럽트 활성화
+
+    // 3. 스위치 1(D2 = INT0), 스위치 2(D3 = INT1) 기존 인터럽트 플래그 제거
     EIFR = (1 << INTF0) | (1 << INTF1);
 
     interrupts();
 
-    // 3. 외부 인터럽트 INT0/INT1 하강 엣지(눌림) 콜백 등록
+    // 4. 외부 인터럽트 INT0/INT1 하강 엣지(눌림) 콜백 등록
     attachInterrupt(digitalPinToInterrupt(PIN_SW1), motor_sw1_isr, FALLING);
     attachInterrupt(digitalPinToInterrupt(PIN_SW2), motor_sw2_isr, FALLING);
 }
